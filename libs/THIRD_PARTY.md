@@ -27,4 +27,12 @@ Il sorgente di ogni libreria e' quello del pacchetto Debian indicato (link nell'
 | libxcb-shm.so.0 | libxcb-shm0 | 1.14-3 | 14 KB | `05fb9e180f00273c60f7c86ef9a6b904a42a8fe08d40edb46f146fc8c8ee9235` | vedi `licenses/libxcb-shm0/copyright` | https://sources.debian.org/src/libxcb/1.14-3/ |
 | libxcb.so.1 | libxcb1 | 1.14-3 | 159 KB | `3c5c95e54c143bfaa98cff5b0b982ab957f56e321c5abbf2fa72345b68a972ef` | vedi `licenses/libxcb1/copyright` | https://sources.debian.org/src/libxcb/1.14-3/ |
 
-Note: `libcairo` e `libgomp` hanno licenze con obblighi sul sorgente (LGPL/MPL per cairo; GPL con eccezione di runtime per libgomp, il cui testo e' nel pacchetto `gcc-10-base`): il link al sorgente Debian qui sopra serve a questo. **Da verificare con calma prima di pubblicare**: non e' una consulenza legale.
+## Licenze con obblighi particolari
+
+Il testo di ogni licenza richiamata si trova in `licenses/common/` (copiato dal pacchetto `base-files` di Debian 11).
+
+- **libcairo.so.2** (cairo 1.16.0): secondo il file `licenses/libcairo2/copyright`, ogni file del sorgente e' ridistribuibile **a scelta** sotto la LGPL 2.1 (`licenses/common/LGPL-2.1`) oppure la MPL 1.1 (`licenses/common/MPL-1.1`). Il file e' distribuito senza modifiche; il sorgente e' al link della tabella.
+- **libgomp.so.1** (GCC 10.2.1): GPL v3 (`licenses/common/GPL-3`) con la **GCC Runtime Library Exception**, il cui testo e' nel file `licenses/libgomp1/copyright` (sezione "GCC RUNTIME LIBRARY EXCEPTION"). Il file e' distribuito senza modifiche; il sorgente e' al link della tabella.
+- Le altre librerie (fontconfig, opus, opusfile, pixman, xcb, X11, brotli, libbsd, libmd) hanno licenze permissive di tipo MIT/BSD: basta conservare il copyright, che e' in `licenses/<pacchetto>/copyright`.
+
+Questo documento descrive quello che dicono i file dei pacchetti; non e' una consulenza legale.
