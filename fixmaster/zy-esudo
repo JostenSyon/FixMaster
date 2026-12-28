@@ -1,0 +1,19 @@
+#!/bin/sh
+# FixMaster: filtro per "$ESUDO comando ..." nei port. Su ZyperOS non serve sudo (tutto gira da root), quindi lancia il comando com'e';
+# fa eccezione lo splash del port (tools/splash, o il comando splash): apre lo schermo (DRM) nello stesso istante del gioco, il gioco non ne diventa il padrone
+# e resta nero ("Could not queue pageflip: -13"). ZyperOS mostra gia' la sua schermata di caricamento. Vale per tutti i port, nessun port viene toccato.
+case "$1" in
+  splash|./tools/splash|*/tools/splash) exit 0 ;;
+esac
+# Port Weston: Weston (compositor del pacchetto PortMaster) non parte su ZyperOS. Se il programma e' un gioco Allegro 4, il motore di FixMaster lo
+# avvia direttamente con la sua libreria Allegro+SDL2 (nessun file del port cambia). Per ogni altro port lancia il comando com'e'.
+case " $* " in
+  *westonwrap.sh*)
+    if command -v python3 >/dev/null 2>&1 && [ -f "$(dirname "$0")/fixmaster.py" ]; then
+      python3 -I "$(dirname "$0")/fixmaster.py" weston-run "$@"
+      exit $?
+    fi ;;
+esac
+# senza exec: cosi i comandi interni della shell (kill, ...) funzionano come prima
+${FM_ESUDO_ORIG:-} "$@"
+exit $?
