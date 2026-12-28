@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prove del motore su una cartella Ports finta (nessuna console, nessun port vero): rilevamento, fix e undo."""
-import hashlib, http.server, json, os, subprocess, sys, tempfile, threading, unittest
+import hashlib, http.server, json, os, subprocess, sys, tempfile, threading, unittest, urllib.parse
 
 ENGINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fixmaster", "fixmaster.py")
 HEAD = '#!/bin/bash\nsource $controlfolder/control.txt\nGAMEDIR="/$directory/ports/%s"\ncd $GAMEDIR\n'
@@ -55,6 +55,24 @@ class Engine(unittest.TestCase):
         self.assertNotEqual(run(self.p, "undo")[0], 0)   # nothing left to undo
         for n, b in before.items(): self.assertEqual(open(os.path.join(self.p, n), "rb").read(), b)
         self.assertFalse(os.path.exists(os.path.join(self.p, "._Foo.sh")))   # trash stays deleted
+
+    def test_issue_url_is_short_and_has_title_port_and_codes(self):
+        # QR report: short on purpose (a long URL gives a dense QR phones cannot read); no log lines, no console paths
+        with open(os.path.join(self.p, "cave", "log.txt"), "w") as f:
+            f.write("error while loading shared libraries: libfoo.so: cannot open shared object file\n")
+            f.write("error: started %s/cave/game\n" % self.p)
+        rc, out = run(self.p, "issue-url", "Cave", "--symptom", "no-input")
+        self.assertEqual(rc, 0, out)
+        url = out.strip()
+        self.assertLessEqual(len(url), 200)
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        self.assertEqual(q["title"], ["Cave - Game started, no controls"])
+        self.assertEqual(q["port"], ["Cave"])
+        self.assertNotIn("symptom", q)
+        self.assertTrue(q["logs"][0].startswith("FixMaster "))
+        self.assertNotIn(self.p, url); self.assertNotIn("shared libraries", url)
+        rc, _ = run(self.p, "issue-url", "Nonexistent")
+        self.assertNotEqual(rc, 0)
 
     def test_scan_never_changes_files(self):
         snap = lambda: sorted((d, f, os.path.getmtime(os.path.join(d, f))) for d, _, fs in os.walk(self.p) for f in fs)

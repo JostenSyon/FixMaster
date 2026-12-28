@@ -9,7 +9,7 @@ docker build -q -t "$IMG" docker >/dev/null
 mkdir -p build dist
 docker run --rm -v "$PWD":/src:ro -v "$PWD/build":/out "$IMG" sh -c '
   gcc -std=gnu11 -O2 -Wall -Wno-unused-function -Wno-format-truncation -Iui -Iui/compat -I/usr/include/SDL2 \
-    -o /out/fixmaster-ui ui/fixmaster_ui.c -lSDL2 -l:libSDL2_ttf-2.0.so.0 -l:libSDL2_image-2.0.so.0 -lm && strip /out/fixmaster-ui'
+    -o /out/fixmaster-ui ui/fixmaster_ui.c ui/qrcodegen.c -lSDL2 -l:libSDL2_ttf-2.0.so.0 -l:libSDL2_image-2.0.so.0 -lm && strip /out/fixmaster-ui'
 python3 - "$VER" <<'PY'
 import sys, zipfile, os
 ver = sys.argv[1]

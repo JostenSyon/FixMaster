@@ -9,6 +9,7 @@ Controlla i port di PortMaster su una console ZyperOS, spiega cosa non va e ripa
 - Ports that need Weston: Allegro 4 games are started without it, through an Allegro build with an SDL2 driver.
 - A port that ships a GPU driver renamed `libwayland-egl.so` (screen stays black): the file is set aside and an empty library is used.
 - Missing game files are reported as information: nothing to fix from here.
+- "Report a port": shows a QR code that opens a GitHub issue already filled in (title, port, problem codes); `Y` shows it full screen.
 
 ## Where files come from / Da dove scarica
 - Shared libraries: this repository, folder `libs/aarch64`, each checked against the SHA-256 in `libs/INDEX.tsv`.
@@ -21,4 +22,4 @@ Controlla i port di PortMaster su una console ZyperOS, spiega cosa non va e ripa
 - `build.sh` builds the package in Docker (reproducible); tests: `python3 -I tests/test_engine.py`.
 
 ## Licence
-MIT (see `LICENSE`). Third-party libraries keep their own licences.
+MIT (see `LICENSE`). Third-party libraries keep their own licences. `ui/qrcodegen.c` and `ui/qrcodegen.h` are the QR Code generator library by Project Nayuki (MIT, https://www.nayuki.io/page/qr-code-generator-library), unmodified.

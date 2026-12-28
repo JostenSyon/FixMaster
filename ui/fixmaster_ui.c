@@ -15,6 +15,7 @@
 #include "../zykit/c/pad.h"
 #include "../zykit/c/canvas.h"
 #include "../zykit/c/draw.h"
+#include "qrcodegen.h"   /* Nayuki, MIT: genera il QR della segnalazione (testina una volta sola, vedi make_qr) */
 
 #define BW 640
 #define BH 480
@@ -171,6 +172,37 @@ static int run_simple(const char *args, char *out, size_t n) {   /* fix / undo: 
     char l[300]; while (fgets(l, sizeof l, p)) { l[strcspn(l, "\r\n")] = 0; if (*l) snprintf(out, n, "%s", l); }
     pclose(p); return !strncmp(out, "OK", 2);
 }
+static int run_issue_url(const char *args, char *out, size_t n) {   /* issue-url: una riga con l'URL GitHub gia' compilato */
+    out[0] = 0; FILE *p = engine(args); if (!p) return 0;
+    char l[2000];
+    while (fgets(l, sizeof l, p)) { l[strcspn(l, "\r\n")] = 0; if (!strncmp(l, "https://", 8)) snprintf(out, n, "%s", l); }
+    pclose(p); return out[0] != 0;
+}
+/* QR della segnalazione: la texture si fa una volta sola qui (mai nel disegno, che e' a 100 ms da fermo). */
+static SDL_Texture *qr_tex; static int qr_dim, qr_cells, qr_full;   /* qr_full: Y = il QR a schermo intero */
+static int qr_scale(int full) { int s = (full ? BH : 305) / (qr_cells ? qr_cells : 1); return s < 1 ? 1 : s; }   /* intero: i moduli restano nitidi */
+static int make_qr(const char *url) {
+    if (qr_tex) { SDL_DestroyTexture(qr_tex); qr_tex = NULL; }
+    qr_dim = 0;
+    uint8_t tmp[qrcodegen_BUFFER_LEN_MAX], qr[qrcodegen_BUFFER_LEN_MAX];
+    if (!qrcodegen_encodeText(url, tmp, qr, qrcodegen_Ecc_LOW, 1, qrcodegen_VERSION_MAX, qrcodegen_Mask_AUTO, true)) return 0;
+    int size = qrcodegen_getSize(qr), cells = size + 6, px = 1;   /* un pixel per modulo, bordo bianco di 3 moduli: la dimensione si sceglie quando si disegna (normale o intero schermo) */
+    qr_cells = cells; qr_full = 0; qr_dim = cells;
+    qr_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, cells, cells);
+    if (!qr_tex) return 0;
+    SDL_SetTextureScaleMode(qr_tex, SDL_ScaleModeNearest);
+    void *pix; int pitch;
+    if (SDL_LockTexture(qr_tex, NULL, &pix, &pitch) != 0) { SDL_DestroyTexture(qr_tex); qr_tex = NULL; return 0; }
+    SDL_PixelFormat *fmt = SDL_AllocFormat(SDL_PIXELFORMAT_RGBA8888);
+    Uint32 white = SDL_MapRGBA(fmt, 255, 255, 255, 255), black = SDL_MapRGBA(fmt, 0, 0, 0, 255);
+    for (int y = 0; y < cells; y++) for (int x = 0; x < cells; x++) {
+        int dark = x >= 3 && y >= 3 && x < 3 + size && y < 3 + size && qrcodegen_getModule(qr, x - 3, y - 3);
+        Uint32 *row = (Uint32 *)((char *)pix + y * px * pitch) + x * px;
+        for (int j = 0; j < px; j++) for (int i = 0; i < px; i++) row[i + j * (pitch / 4)] = dark ? black : white;
+    }
+    SDL_UnlockTexture(qr_tex); SDL_FreeFormat(fmt);
+    return 1;
+}
 
 /* fix lunghi (download): il motore stampa "P<TAB>nome<TAB>fatti<TAB>totale"; B annulla (file /tmp/fixmaster.cancel, controllato dal motore) */
 static void draw_progress(const char *name, long long done, long long total) {
@@ -294,13 +326,13 @@ static const char *disp_label(int i) {
 }
 
 /* ---------- schermate ---------- */
-enum { S_HOME, S_PORTS, S_SYMPTOM, S_RESULTS, S_MSG, S_CONFIRM, S_ABOUT, S_DISPLAY, S_FIXES, S_REMOVE, S_LIBS, S_LIBDEL };
+enum { S_HOME, S_PORTS, S_SYMPTOM, S_RESULTS, S_MSG, S_CONFIRM, S_ABOUT, S_DISPLAY, S_FIXES, S_REMOVE, S_LIBS, S_LIBDEL, S_QR };
 static int screen = S_HOME, sel[16], top[16];   /* una voce per schermata: l'indice e' S_xxx */
 static char msg_title[160], msg_body[600];
 static int msg_back = S_HOME;
 static int pending_fix = -1;
 static int quit = 0;
-static int cur_port = -1, cur_sym = -1;
+static int cur_port = -1, cur_sym = -1, report_mode;   /* report_mode: la patria e' il QR (S_QR), non i risultati */
 
 static const char *SYM_ARG[] = {"black-home", "black-audio", "no-input", "wont-start", "portmaster-crash", NULL};
 static const char *sym_label(int i) {
@@ -354,6 +386,7 @@ static const char *home_label(int i) {
     case 2: return T("Schermo dei giochi libretro", "Libretro games screen");
     case 3: return T("Correzioni installate", "Installed fixes");
     case 4: return T("Librerie installate", "Installed libraries");
+    case 5: return T("Segnala un port", "Report a port");
     default: return T("Informazioni", "About");
     }
 }
@@ -472,7 +505,7 @@ static void draw(void) {
     begin_frame();
     if (screen == S_HOME) {
         header("FixMaster", T("Controlla e ripara i port di PortMaster", "Check and repair PortMaster ports"));
-        draw_rows(S_HOME, 6, home_label, 92, 54, 6); footer(T("A  Scegli    B  Esci", "A  Select    B  Quit"));
+        draw_rows(S_HOME, 7, home_label, 92, 54, 6); footer(T("A  Scegli    B  Esci", "A  Select    B  Quit"));
     } else if (screen == S_PORTS) {
         header(T("Quale port?", "Which port?"), NULL);
         if (!nports) text(f_row, T("Nessun port trovato.", "No ports found."), BW / 2, 200, C_TEXT, 1);
@@ -512,6 +545,21 @@ static void draw(void) {
                          "Some games have a different aspect from the screen: black bars keep it right, the blurred border fills the bars, full screen stretches the image."), BW - 60, 30, 300, 4, C_DIM);
         footer(T("A  Scegli    B  Indietro", "A  Select    B  Back"));
     }
+    else if (screen == S_QR) {
+        int k = qr_scale(qr_full), dim = qr_cells * k; qr_dim = dim;
+        if (qr_full) {   /* tutto lo schermo bianco col QR al centro: il piu' grosso possibile */
+            SDL_SetRenderDrawColor(ren, 255, 255, 255, 255); SDL_RenderClear(ren);
+            if (qr_tex) { SDL_Rect d = {(BW - dim) / 2, (BH - dim) / 2, dim, dim}; SDL_RenderCopy(ren, qr_tex, NULL, &d); }
+        } else {
+            header(T("Segnala il problema", "Report the problem"), NULL);
+            text(f_small, T("Inquadra il QR con il telefono", "Scan the QR code with your phone"), BW / 2, 58, C_DIM, 1);
+            if (qr_tex) { SDL_Rect d = {(BW - dim) / 2, 84, dim, dim}; SDL_RenderCopy(ren, qr_tex, NULL, &d); }
+            wrap(f_small, T("GitHub si apre gia' compilato: accedi e invia. Se puoi, incolla le ultime righe di log.txt del port.",
+                            "GitHub opens already filled in: log in and send. If you can, paste the last lines of the port's log.txt."),
+                 BW - 90, 40, 84 + dim + 8, 2, C_TEXT);
+            footer(T("Y  Schermo intero    A / B  Chiudi", "Y  Full screen    A / B  Close"));
+        }
+    }
     else if (screen == S_MSG) {
         header(msg_title, NULL); rrect(24, 90, BW - 48, 280, 14, C_CARD);
         wrap(f_row, msg_body, BW - 90, 44, 110, 8, C_TEXT); footer(T("A / B  Chiudi", "A / B  Close"));
@@ -534,6 +582,18 @@ static void draw(void) {
 }
 
 static void start_check(int sym_idx) {
+    if (report_mode) {   /* stessa scelta port+sintomo: esce il QR con la segnalazione pronta per GitHub */
+        char a[700], q[200], o[1800];
+        shq(q, sizeof q, ports[cur_port]);
+        if (sym_idx >= 0 && sym_idx < 5) snprintf(a, sizeof a, "issue-url %s --symptom %s", q, SYM_ARG[sym_idx]);
+        else snprintf(a, sizeof a, "issue-url %s", q);
+        busy(T("Preparo la segnalazione...", "Preparing the report..."));
+        int ok = run_issue_url(a, o, sizeof o) && make_qr(o);
+        report_mode = 0;
+        if (ok) screen = S_QR;
+        else show_msg(T("Non riuscito", "Failed"), T("Non sono riuscito a preparare la segnalazione per questo port.", "I could not prepare the report for this port."), S_HOME);
+        return;
+    }
     char a[600], q[200];
     if (sym_idx == 4) { go_results("scan --symptom portmaster-crash"); return; }
     shq(q, sizeof q, ports[cur_port]);
@@ -546,18 +606,19 @@ static void key(SDL_Keycode k) {
     switch (screen) {
     case S_HOME:
         if (b) { quit = 1; break; }
-        list_nav(S_HOME, 6, k);
+        list_nav(S_HOME, 7, k);
         if (a) {
             if (sel[S_HOME] == 0) go_results("scan");
-            else if (sel[S_HOME] == 1) { busy(T("Cerco i port...", "Looking for ports...")); load_ports(); sel[S_PORTS] = top[S_PORTS] = 0; screen = S_PORTS; }
+            else if (sel[S_HOME] == 1) { report_mode = 0; busy(T("Cerco i port...", "Looking for ports...")); load_ports(); sel[S_PORTS] = top[S_PORTS] = 0; screen = S_PORTS; }
             else if (sel[S_HOME] == 2) { sel[S_DISPLAY] = disp_mode; screen = S_DISPLAY; }
             else if (sel[S_HOME] == 3) { busy(T("Leggo le correzioni...", "Reading fixes...")); load_applied(); sel[S_FIXES] = top[S_FIXES] = 0; screen = S_FIXES; }
             else if (sel[S_HOME] == 4) { busy(T("Leggo le librerie...", "Reading libraries...")); load_libs(); sel[S_LIBS] = top[S_LIBS] = 0; screen = S_LIBS; }
+            else if (sel[S_HOME] == 5) { report_mode = 1; busy(T("Cerco i port...", "Looking for ports...")); load_ports(); sel[S_PORTS] = top[S_PORTS] = 0; screen = S_PORTS; }
             else screen = S_ABOUT;
         }
         break;
     case S_PORTS:
-        if (b) { screen = S_HOME; break; }
+        if (b) { report_mode = 0; screen = S_HOME; break; }
         list_nav(S_PORTS, nports, k);
         if (a && nports) { cur_port = sel[S_PORTS]; sel[S_SYMPTOM] = top[S_SYMPTOM] = 0; screen = S_SYMPTOM; }
         break;
@@ -583,6 +644,10 @@ static void key(SDL_Keycode k) {
             load_findings(again); sel[S_RESULTS] = top[S_RESULTS] = 0;
             show_msg(ok ? T("Fatto", "Done") : T("Non riuscito", "Failed"), ok ? T("Correzione applicata. Se qualcosa non va, \"Correzioni installate\" rimette tutto com'era.", "Fix applied. If anything is wrong, \"Installed fixes\" puts everything back.") : o, S_RESULTS);
         }
+        break;
+    case S_QR:
+        if (k == SDLK_y) qr_full = !qr_full;
+        else if (a || b) { if (qr_full) qr_full = 0; else screen = S_HOME; }   /* da intero schermo si torna prima alla vista normale */
         break;
     case S_MSG:
         if (a || b) screen = msg_back;

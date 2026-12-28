@@ -13,6 +13,7 @@ Usage:
   fixmaster.py port NAME [--symptom S]      check one port, S narrows the search
   fixmaster.py ports                        list the PortMaster ports (one per line)
   fixmaster.py fix FIX_ID [PORT]            apply one fix (from a finding)
+  fixmaster.py issue-url NAME [--symptom S] print a prefilled GitHub issue URL (for the QR code)
   fixmaster.py history                      fixes installed (not yet removed), newest first
   fixmaster.py undo [SESSION]               remove one fix (default: the newest); a later fix on the same file must go first
   Options: --json / --tsv  machine readable output   --lang it|en   --ports DIR
@@ -27,8 +28,9 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.parse
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 ARM64, ARMHF = "aarch64", "armhf"
 SYMPTOMS = ("black-home", "black-audio", "no-input", "wont-start", "portmaster-crash")
@@ -41,6 +43,30 @@ SYMPTOM_TAGS = {
     "portmaster-crash": {"portjson", "junk"},
 }
 SEV_ORDER = {"error": 0, "warn": 1, "info": 2}
+
+# QR -> GitHub issue form: the title says port + symptom and the form gets the problem codes FixMaster found.
+# The URL is kept under ~190 characters so the QR stays a small, coarse code that any phone reads from a 640x480 screen
+# (QR version 8 with low error correction: 49 modules, ~5 px each).
+ISSUE_URL = "https://github.com/JostenSyon/FixMaster/issues/new"
+ISSUE_TEMPLATE = "port-problem.yml"
+ISSUE_URL_MAX = 190
+SYMPTOM_TITLES = {
+    "black-home": ("Ritorno alla home", "Returns to home"),
+    "black-audio": ("Schermo nero con audio", "Black screen with audio"),
+    "no-input": ("Gioco avviato, controlli assenti", "Game started, no controls"),
+    "wont-start": ("Non parte (errore a schermo)", "Does not start (on-screen error)"),
+    "portmaster-crash": ("Crash di PortMaster", "PortMaster crash"),
+    "other": ("Altro problema", "Other problem"),
+}
+# exact option labels of the form's symptom dropdown (must match .github/ISSUE_TEMPLATE/port-problem.yml)
+SYMPTOM_OPTIONS = {
+    "black-home": "Ritorno alla home / Returns to home",
+    "black-audio": "Schermo nero con audio / Black screen with audio",
+    "no-input": "Gioco avviato, controlli assenti / Game started, no controls",
+    "wont-start": "Non parte (errore a schermo) / Does not start (on-screen error)",
+    "portmaster-crash": "Crash di PortMaster / PortMaster crash",
+    "other": "Altro / Other",
+}
 
 # ----------------------------------------------------------------- texts (it, en)
 TXT = {
@@ -1224,6 +1250,74 @@ def undo_last(ctx):
     return undo_session(ctx)
 
 
+# ----------------------------------------------------------------- report: QR -> GitHub issue form
+LOG_IMPORTANT = re.compile(r"segmentation|segfault|illegal instruction|bus error|aborted|exec format|cannot execute|"
+                           r"error while loading shared libraries|cannot open shared object|permission denied|fatal|panic|exception", re.I)
+LOG_INTERESTING = re.compile(r"error|failed|failure|cannot|can't|not found|no such file|unable|missing", re.I)
+
+
+def _issue_redact(ctx, text):
+    """The report goes to a public issue: hide the console's own absolute paths."""
+    reps = [(ctx.libs, "<PortMaster/libs>"), (ctx.ports, "<Ports>"), (ctx.zy_sd, "<SD>"),
+            (os.path.expanduser("~"), "<home>")]
+    for a, b in sorted(reps, key=lambda x: -len(x[0] if x[0] else "")):
+        if a and len(a) > 1:
+            text = text.replace(a, b)
+    return re.sub(r"/(home|Users)/[^/\s:'\"]+", r"/\1/<user>", text)
+
+
+def _issue_log_candidates(ctx, p):
+    """(relevant, tail) log lines for the report: the lines that say what went wrong first, then the end of the log."""
+    def one(path):
+        t = read_text(path)
+        return [] if t is None else [re.sub(r"\s+", " ", ln.strip()) for ln in t[-60000:].splitlines() if ln.strip()]
+    lines = one(os.path.join(p.folder, "log.txt")) if p.folder else []
+    if p.folder:
+        setup_t = read_text(os.path.join(p.folder, "setup_log.txt")) or ""
+        if "FAILED" in setup_t:
+            lines += one(os.path.join(p.folder, "setup_log.txt"))
+    lines = [_issue_redact(ctx, ln)[:220] for ln in lines]
+    seen, relevant = set(), []
+    for ln in lines:
+        if ln not in seen and (LOG_IMPORTANT.search(ln) or LOG_INTERESTING.search(ln)):
+            seen.add(ln)
+            relevant.append(ln)
+    tail, seen = [], set()
+    for ln in lines[-120:]:
+        if ln not in seen:
+            seen.add(ln)
+            tail.append(ln)
+    return relevant, tail
+
+
+def build_issue_url(ctx, port, symptom=None):
+    """Prefilled GitHub issue URL for the QR code. Kept SHORT on purpose: a long URL makes a dense QR that phones cannot read from a 640x480 screen.
+    It carries only the title (port + symptom), the port name and the codes of the problems FixMaster found (no log lines).
+
+    Returns (url, None) or (None, error). Purely reads files: a report never changes a port.
+    """
+    p = next((x for x in discover(ctx) if x.name == port), None)
+    if not p:
+        return None, "unknown port: %s" % port
+    code = symptom if symptom in SYMPTOM_TITLES and symptom != "other" else "other"
+    title = "%s - %s" % (p.name, SYMPTOM_TITLES[code][ctx.lang])
+    ids = []
+    for f in check_port(ctx, p):
+        if f["sev"] in ("error", "warn") and f["id"] not in ids:
+            ids.append(f["id"])
+
+    def make_url(codes):
+        info = "FixMaster %s" % VERSION + (": " + ",".join(codes) if codes else "")
+        params = [("template", ISSUE_TEMPLATE), ("title", title), ("port", p.name), ("logs", info)]
+        return ISSUE_URL + "?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
+
+    codes = []
+    for c in ids:
+        if len(make_url(codes + [c])) <= ISSUE_URL_MAX:
+            codes.append(c)
+    return make_url(codes), None
+
+
 # ----------------------------------------------------------------- front: run checks
 def merge_runtimes(ctx, res):
     """One finding per missing library (runtime) listing every port that uses it, instead of one per port: you see who needs it, then fix it once."""
@@ -1383,6 +1477,13 @@ def main(argv):
         for p in discover(ctx):
             if is_portmaster_script(read_text(p.script) or ""):
                 print(p.name)
+        return 0
+    if cmd == "issue-url" and len(args) >= 2:
+        url, err = build_issue_url(ctx, args[1], symptom)
+        if err:
+            print(err, file=sys.stderr)
+            return 2
+        print(url)
         return 0
     if cmd in ("scan", "port"):
         only = args[1] if cmd == "port" and len(args) > 1 else None
