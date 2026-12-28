@@ -17,7 +17,7 @@ Controlla i port di PortMaster su una console ZyperOS, spiega cosa non va e ripa
 
 ## Layout
 - `FixMaster.sh` launcher, `fixmaster/fixmaster.py` engine (Python standard library), `ui/` SDL2 interface, `zykit/` shared ZyperOS kit.
-- `libs/` the downloadable libraries with sources of what we build, licences and provenance (`libs/THIRD_PARTY.md`).
+- `libs/` the libraries FixMaster downloads one at a time, only when a port needs them, each checked against its SHA-256 in `libs/INDEX.tsv`. Most are copied unchanged from the official Debian 11 (bullseye) arm64 packages and keep their licences; a few we build ourselves (FFmpeg 4.4.5 lean, Allegro 4.4.3.1 with an SDL2 driver, an empty `libwayland-egl.so`) with scripts and sources in `libs/build/`. Provenance, versions and licences: `libs/THIRD_PARTY.md`.
 - `build.sh` builds the package in Docker (reproducible); tests: `python3 -I tests/test_engine.py`.
 
 ## Licence

@@ -1,0 +1,55 @@
+
+--- a/CMakeLists.txt	2026-12-28 13:59:10
++++ b/CMakeLists.txt	2026-12-28 13:58:54
+@@ -470,6 +470,20 @@
+     # esd is obsolete
+ endif(ALLEGRO_UNIX)
+ 
++# -- SDL2 (FixMaster) --
++
++option(WANT_SDL2 "Want the SDL2 window/keyboard/mouse driver (Unix)" off)
++
++if(ALLEGRO_UNIX AND WANT_SDL2)
++    find_package(PkgConfig REQUIRED)
++    pkg_check_modules(SDL2 REQUIRED sdl2)
++    set(ALLEGRO_WITH_SDL2 1)
++    add_definitions(-DALLEGRO_WITH_SDL2)
++    include_directories(SYSTEM ${SDL2_INCLUDE_DIRS})
++    list(APPEND PLATFORM_SOURCES src/sdl2/sdl2.c)
++    list(APPEND PLATFORM_LIBS ${SDL2_LIBRARIES})
++endif()
++
+ # -- X11 --
+ 
+ option(WANT_X11 "Want X11 support (Unix)" on)
+
+--- a/include/allegro/platform/alunix.h	2026-12-28 13:59:10
++++ b/include/allegro/platform/alunix.h	2026-12-28 13:58:49
+@@ -133,6 +133,14 @@
+ 
+ #define SYSTEM_XWINDOWS          AL_ID('X','W','I','N')
+ 
++/* SDL2 (FixMaster): window, keyboard and mouse through SDL2, no X11 needed */
++#define SYSTEM_SDL2              AL_ID('S','D','L','2')
++#define KEYBOARD_SDL2            AL_ID('S','D','L','2')
++#define MOUSE_SDL2               AL_ID('S','D','L','2')
++#define GFX_SDL2                 AL_ID('S','D','L','2')
++#define GFX_SDL2_FULLSCREEN      AL_ID('S','D','L','F')
++AL_VAR(SYSTEM_DRIVER, system_sdl2);
++
+ #define KEYBOARD_XWINDOWS        AL_ID('X','W','I','N')
+ #define MOUSE_XWINDOWS           AL_ID('X','W','I','N')
+ 
+
+--- a/src/unix/usystem.c	2026-12-28 13:59:10
++++ b/src/unix/usystem.c	2026-12-28 13:58:54
+@@ -51,6 +51,9 @@
+ /* list the available drivers */
+ _DRIVER_INFO _system_driver_list[] =
+ {
++#ifdef ALLEGRO_WITH_SDL2
++   {  SYSTEM_SDL2,      &system_sdl2,     TRUE  },
++#endif
+ #ifdef ALLEGRO_WITH_XWINDOWS
+    {  SYSTEM_XWINDOWS,  &system_xwin,     TRUE  },
+ #endif
