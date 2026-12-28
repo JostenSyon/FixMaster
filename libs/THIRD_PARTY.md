@@ -47,13 +47,6 @@ Questo documento descrive quello che dicono i file dei pacchetti; non e' una con
 
 Non e' una consulenza legale. I formati come H.264 e AAC possono essere coperti da brevetti in alcuni Paesi: la decisione di includerli e' di chi distribuisce.
 
-## Allegro 4.4.3.1 con driver SDL2 (build di FixMaster)
+## Libreria vuota libwayland-egl.so (di FixMaster)
 
-`allegro-sdl2/liballeg.so.4.4` e' **compilata da FixMaster** dal sorgente ufficiale Allegro 4.4.3.1 (pacchetto Debian `allegro4.4_4.4.3.1.orig.tar.gz`, SHA-256 `ec19dbc9a021244582b4819b3583ee594b50141f9fcf6944a4ed8069cbf8d4d4`) **con una modifica**: un nuovo driver di piattaforma che disegna e legge i comandi tramite SDL2, al posto di X11.
-
-- **Licenza**: Allegro e' "giftware" (uso, modifica e ridistribuzione liberi, senza garanzia). Testo in `licenses/allegro/license.txt`.
-- **Modifica**: `build/allegro-sdl2/sdl2.c` (nuovo file) e `build/allegro-sdl2/allegro-sdl2.patch` (aggancia il driver a CMake e all'elenco dei sistemi). Si compila con `build/allegro-sdl2/build-allegro-sdl2.sh` in un Debian 11 arm64.
-- **A cosa serve**: i giochi Allegro 4 di PortMaster che usano Weston (Alex the Allegator 1-4, Alice In Clicheland) chiedono un server X11 che ZyperOS non ha. FixMaster li avvia direttamente con questa libreria al posto di quella del port; nessun file del port viene modificato.
-- La libreria si collega dinamicamente a SDL2 e ALSA del sistema.
-
-Non e' una consulenza legale.
+`libwayland-egl.so` e' una libreria **vuota scritta da FixMaster** (`build/stub/stub.c`: una sola funzione vuota, nessun codice di terzi), con il nome (soname) `libwayland-egl.so`. Serve ai port che hanno questa libreria come dipendenza ma ne portano dentro una copia sbagliata (un driver GPU Mali da oltre 30 MB rinominato): FixMaster mette da parte quella copia (l'operazione si annulla) e il programma trova la libreria vuota. Il sistema non ha una `libwayland-egl.so` propria. Licenza: dominio pubblico (CC0).
