@@ -64,7 +64,8 @@ class Engine(unittest.TestCase):
         rc, out = run(self.p, "issue-url", "Cave", "--symptom", "no-input")
         self.assertEqual(rc, 0, out)
         url = out.strip()
-        self.assertLessEqual(len(url), 200)
+        self.assertLessEqual(len(url), 270)
+        self.assertIn("libfoo.so", urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["logs"][0])   # the library FixMaster found is passed on
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
         self.assertEqual(q["title"], ["Cave - Game started, no controls"])
         self.assertEqual(q["port"], ["Cave"])

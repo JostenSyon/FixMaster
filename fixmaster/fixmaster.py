@@ -45,11 +45,11 @@ SYMPTOM_TAGS = {
 SEV_ORDER = {"error": 0, "warn": 1, "info": 2}
 
 # QR -> GitHub issue form: the title says port + symptom and the form gets the problem codes FixMaster found.
-# The URL is kept under ~190 characters so the QR stays a small, coarse code that any phone reads from a 640x480 screen
-# (QR version 8 with low error correction: 49 modules, ~5 px each).
+# The URL is kept under ~270 characters so the QR stays a coarse code that any phone reads from a 640x480 screen
+# (QR version 10 with low error correction: 57 modules, 5 px each, 8 px full screen).
 ISSUE_URL = "https://github.com/JostenSyon/FixMaster/issues/new"
 ISSUE_TEMPLATE = "port-problem.yml"
-ISSUE_URL_MAX = 190
+ISSUE_URL_MAX = 270
 SYMPTOM_TITLES = {
     "black-home": ("Ritorno alla home", "Returns to home"),
     "black-audio": ("Schermo nero con audio", "Black screen with audio"),
@@ -907,6 +907,7 @@ def check_log(ctx, p):
             extra = {}
             if key == "log_missing_lib":
                 name = m.group(1).rstrip(":")
+                extra = {"lib": name}
                 known = libs_index().get(name)
                 if known and not os.path.exists(os.path.join(shared_libs_dir(ctx), name)):
                     key, args, fx, extra = "log_missing_lib_dl", [name, human_size(known["size"])], "lib_download", {"lib": name}
@@ -1303,13 +1304,17 @@ def build_issue_url(ctx, port, symptom=None):
     title = "%s - %s" % (p.name, SYMPTOM_TITLES[code][ctx.lang])
     ids = []
     for f in check_port(ctx, p):
-        if f["sev"] in ("error", "warn") and f["id"] not in ids:
-            ids.append(f["id"])
+        if f["sev"] not in ("error", "warn"):
+            continue
+        detail = f.get("lib") or f.get("runtime") or ",".join((f.get("libs") or [])[:2])   # the datum that matters: which library / runtime
+        item = f["id"] + (":" + detail if detail else "")
+        if item not in ids:
+            ids.append(item)
 
     def make_url(codes):
-        info = "FixMaster %s" % VERSION + (": " + ",".join(codes) if codes else "")
+        info = "FixMaster %s" % VERSION + (": " + "; ".join(codes) if codes else "")
         params = [("template", ISSUE_TEMPLATE), ("title", title), ("port", p.name), ("logs", info)]
-        return ISSUE_URL + "?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
+        return ISSUE_URL + "?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote_plus)
 
     codes = []
     for c in ids:
