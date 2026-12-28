@@ -36,3 +36,13 @@ Il testo di ogni licenza richiamata si trova in `licenses/common/` (copiato dal 
 - Le altre librerie (fontconfig, opus, opusfile, pixman, xcb, X11, brotli, libbsd, libmd) hanno licenze permissive di tipo MIT/BSD: basta conservare il copyright, che e' in `licenses/<pacchetto>/copyright`.
 
 Questo documento descrive quello che dicono i file dei pacchetti; non e' una consulenza legale.
+
+## FFmpeg 4.4.5 (build di FixMaster, non da pacchetto Debian)
+
+`libavcodec.so.58`, `libavformat.so.58`, `libavutil.so.56`, `libswresample.so.3`, `libswscale.so.5` sono **compilate da FixMaster** dal sorgente ufficiale FFmpeg 4.4.5 (`https://ffmpeg.org/releases/ffmpeg-4.4.5.tar.xz`, SHA-256 `f9514e0d3515aee5a271283df71636e1d1ff7274b15853bcd84e144be416ab07`), in versione leggera: solo parti LGPL, nessuna libreria esterna, solo alcuni decoder (h264, vp8, vp9, mpeg4, vorbis, mp3, aac, flac, opus, pcm) e demuxer (mov, matroska, ogg, mp3, wav, flac, aac, avi), senza rete.
+
+- **Licenza**: LGPL versione 2.1 o successiva (il comando `configure` lo ha confermato: "License: LGPL version 2.1 or later"). Testi in `licenses/ffmpeg/` (`COPYING.LGPLv2.1`, `LICENSE.md`).
+- **Sorgente e ricompilazione**: il sorgente e' quello del link sopra, senza modifiche; lo script esatto di compilazione e' `build/build-ffmpeg-lean.sh` (si esegue in un Debian 11 arm64). Chiunque puo' rifare librerie equivalenti (non e' garantito che i file siano identici bit a bit: lo SHA-256 qui sopra e' quello dei file pubblicati).
+- Servono a port come Jimmy's Lost Fruits Journey, il cui loader `gmloadernext` e' collegato a queste cinque librerie anche quando il gioco non usa video.
+
+Non e' una consulenza legale. I formati come H.264 e AAC possono essere coperti da brevetti in alcuni Paesi: la decisione di includerli e' di chi distribuisce.

@@ -16,3 +16,8 @@ libpixman-1.so.0	e1dfb301bdc6b510d71a581f7cec1547def276fb3b50670147e89c1e42d3c0b
 libxcb-render.so.0	a5d01dae5826acfed81d3bd6eaca589e384917827ff343867df2ae06963d2328	51400	libxcb-render0	1.14-3	libxcb	vedi licenses/libxcb-render0/copyright	debian bullseye arm64
 libxcb-shm.so.0	05fb9e180f00273c60f7c86ef9a6b904a42a8fe08d40edb46f146fc8c8ee9235	14328	libxcb-shm0	1.14-3	libxcb	vedi licenses/libxcb-shm0/copyright	debian bullseye arm64
 libxcb.so.1	3c5c95e54c143bfaa98cff5b0b982ab957f56e321c5abbf2fa72345b68a972ef	162672	libxcb1	1.14-3	libxcb	vedi licenses/libxcb1/copyright	debian bullseye arm64
+libavcodec.so.58	c377992ec9bbb850aca5c3866cf766f773f200245596a319e0ec55c6eaf4bf96	2021520	ffmpeg-lean (FixMaster)	4.4.5	ffmpeg	LGPL-2.1-or-later	compilato da FixMaster da ffmpeg.org, bullseye arm64
+libavformat.so.58	aa8e867fe21a635982d52aab75b50177b985b4ef6ea01c0e41498ebd2a3b61ef	402808	ffmpeg-lean (FixMaster)	4.4.5	ffmpeg	LGPL-2.1-or-later	compilato da FixMaster da ffmpeg.org, bullseye arm64
+libavutil.so.56	2b0310d2bca512e35f9148f031dd1fe5483b52e8709a4b7ac41efd1a5f4fd7f3	372176	ffmpeg-lean (FixMaster)	4.4.5	ffmpeg	LGPL-2.1-or-later	compilato da FixMaster da ffmpeg.org, bullseye arm64
+libswresample.so.3	f76fbb8ae23d14b82d0161d189a3896c75173127d77db5483e2e1e735278a23e	76008	ffmpeg-lean (FixMaster)	4.4.5	ffmpeg	LGPL-2.1-or-later	compilato da FixMaster da ffmpeg.org, bullseye arm64
+libswscale.so.5	403f51bbbba6833692a158e2a0c64d23961134de0f1ebb58712db2561716847b	354512	ffmpeg-lean (FixMaster)	4.4.5	ffmpeg	LGPL-2.1-or-later	compilato da FixMaster da ffmpeg.org, bullseye arm64
